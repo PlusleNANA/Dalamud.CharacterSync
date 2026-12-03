@@ -26,20 +26,17 @@ namespace Dalamud.CharacterSync
             @"(?<path>.*)FFXIV_CHR(?<cid>.*)\/(?!ITEMODR\.DAT|ITEMFDR\.DAT|GEARSET\.DAT|UISAVE\.DAT|.*\.log)(?<dat>.*)",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-        private IGameInteropProvider gameInteropProvider;
         private Hook<FileInterface.Delegates.OpenFile>? openFileHook;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CharacterSyncPlugin"/> class.
         /// </summary>
         /// <param name="interf">PluginInterface from dalamud.</param>
-        /// <param name="gameInteropProvider">Hook provider.</param>
         /// <param name="logger">Dalamud provided logger for the plugin.</param>
-        public CharacterSyncPlugin(IDalamudPluginInterface interf, IGameInteropProvider gameInteropProvider, IPluginLog logger)
+        public CharacterSyncPlugin(IDalamudPluginInterface interf, IPluginLog logger)
         {
             interf.Create<Service>();
             Service.PluginLog = logger;
-            this.gameInteropProvider = gameInteropProvider;
 
             Service.Configuration = Service.Interface.GetPluginConfig() as CharacterSyncConfig ?? new CharacterSyncConfig();
 
@@ -176,7 +173,7 @@ namespace Dalamud.CharacterSync
 
         private unsafe void EnableFunctionality()
         {
-            this.openFileHook = this.gameInteropProvider.HookFromAddress<FileInterface.Delegates.OpenFile>(
+            this.openFileHook = Service.Interop.HookFromAddress<FileInterface.Delegates.OpenFile>(
                 FileInterface.MemberFunctionPointers.OpenFile, this.OpenFileDetour);
 
             this.openFileHook.Enable();
