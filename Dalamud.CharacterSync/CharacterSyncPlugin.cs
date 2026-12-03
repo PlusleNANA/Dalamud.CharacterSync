@@ -195,7 +195,7 @@ namespace Dalamud.CharacterSync
                         {
                             string rewrite = $"{rootPath}FFXIV_CHR{Service.Configuration.Cid:X16}/{datName}";
                             Service.PluginLog.Debug("REWRITE: " + rewrite);
-                            fixed (char* path = rewrite + '\0')
+                            fixed (char* path = rewrite)
                             {
                                 return this.openFileHook!.Original(fileInterface, path, mode);
                             }
