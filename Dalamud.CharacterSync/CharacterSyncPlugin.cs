@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 using Dalamud.CharacterSync.Config;
@@ -12,6 +11,7 @@ using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.System.File;
 
 namespace Dalamud.CharacterSync
 {
@@ -26,17 +26,20 @@ namespace Dalamud.CharacterSync
             @"(?<path>.*)FFXIV_CHR(?<cid>.*)\/(?!ITEMODR\.DAT|ITEMFDR\.DAT|GEARSET\.DAT|UISAVE\.DAT|.*\.log)(?<dat>.*)",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-        private Hook<FileInterfaceOpenFileDelegate>? openFileHook;
+        private IGameInteropProvider gameInteropProvider;
+        private Hook<FileInterface.Delegates.OpenFile>? openFileHook;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CharacterSyncPlugin"/> class.
         /// </summary>
         /// <param name="interf">PluginInterface from dalamud.</param>
+        /// <param name="gameInteropProvider">Hook provider.</param>
         /// <param name="logger">Dalamud provided logger for the plugin.</param>
-        public CharacterSyncPlugin(IDalamudPluginInterface interf, IPluginLog logger)
+        public CharacterSyncPlugin(IDalamudPluginInterface interf, IGameInteropProvider gameInteropProvider, IPluginLog logger)
         {
             interf.Create<Service>();
             Service.PluginLog = logger;
+            this.gameInteropProvider = gameInteropProvider;
 
             Service.Configuration = Service.Interface.GetPluginConfig() as CharacterSyncConfig ?? new CharacterSyncConfig();
 
@@ -90,11 +93,6 @@ namespace Dalamud.CharacterSync
                     break;
             }
         }
-
-        private delegate IntPtr FileInterfaceOpenFileDelegate(
-            IntPtr pFileInterface,
-            [MarshalAs(UnmanagedType.LPWStr)] string filepath, // IntPtr pFilepath
-            uint a3);
 
         /// <summary>
         /// Gets the plugin name.
@@ -176,22 +174,21 @@ namespace Dalamud.CharacterSync
             }
         }
 
-        private void EnableFunctionality()
+        private unsafe void EnableFunctionality()
         {
-            var address = new PluginAddressResolver();
-            address.Setup(Service.Scanner);
+            this.openFileHook = this.gameInteropProvider.HookFromAddress<FileInterface.Delegates.OpenFile>(
+                FileInterface.MemberFunctionPointers.OpenFile, this.OpenFileDetour);
 
-            this.openFileHook = Service.Interop.HookFromAddress<FileInterfaceOpenFileDelegate>(address.FileInterfaceOpenFileAddress, this.OpenFileDetour);
             this.openFileHook.Enable();
         }
 
-        private IntPtr OpenFileDetour(IntPtr pFileInterface, [MarshalAs(UnmanagedType.LPWStr)] string filepath, uint a3)
+        private unsafe byte OpenFileDetour(FileInterface* fileInterface, char* filepath, OpenFileMode mode)
         {
             try
             {
-                if (Service.Configuration.Cid != 0)
+                if (filepath != null && Service.Configuration.Cid != 0)
                 {
-                    var match = this.saveFolderRegex.Match(filepath);
+                    var match = this.saveFolderRegex.Match(new string(filepath));
                     if (match.Success)
                     {
                         var rootPath = match.Groups["path"].Value;
@@ -199,8 +196,12 @@ namespace Dalamud.CharacterSync
 
                         if (this.PerformRewrite(datName))
                         {
-                            filepath = $"{rootPath}FFXIV_CHR{Service.Configuration.Cid:X16}/{datName}";
-                            Service.PluginLog.Debug("REWRITE: " + filepath);
+                            string rewrite = $"{rootPath}FFXIV_CHR{Service.Configuration.Cid:X16}/{datName}";
+                            Service.PluginLog.Debug("REWRITE: " + rewrite);
+                            fixed (char* path = rewrite)
+                            {
+                                return this.openFileHook!.Original(fileInterface, path, mode);
+                            }
                         }
                     }
                 }
@@ -210,7 +211,7 @@ namespace Dalamud.CharacterSync
                 Service.PluginLog.Error(ex, "ERROR in OpenFileDetour");
             }
 
-            return this.openFileHook!.Original(pFileInterface, filepath, a3);
+            return this.openFileHook!.Original(fileInterface, filepath, mode);
         }
 
         private bool PerformRewrite(string datName)

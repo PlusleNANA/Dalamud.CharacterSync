@@ -60,7 +60,7 @@ namespace Dalamud.CharacterSync.Interface
             ImGui.Dummy(new Vector2(5, 5));
 
             ImGui.Text(
-                $"The logged in character is {Service.PlayerState.CharacterName} on {Service.PlayerState.HomeWorld.Value.Name}(FFXIV_CHR{Service.PlayerState.ContentId:X16}");
+                $"The logged in character is {Service.PlayerState.CharacterName} on {Service.PlayerState.HomeWorld.Value.Name}(FFXIV_CHR{Service.PlayerState.ContentId:X16})");
             ImGui.Dummy(new Vector2(20, 20));
 
             ImGui.Text("Backups to keep:");
