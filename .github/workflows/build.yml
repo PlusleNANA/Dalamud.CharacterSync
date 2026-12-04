@@ -13,7 +13,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x' # .csproj の TargetFramework に合わせて変更
+          dotnet-version: '8.0.x'
+
+      - name: Install Dalamud hooks for build
+        shell: pwsh
+        run: |
+          $dest = "$env:USERPROFILE\AppData\Roaming\XIVLauncher\addon\Hooks\dev"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          # ここに必要な Dalamud 参照DLL群（Dalamud.dll, Dalamud.Common.dll, ImGui.NET.dll 等）を配置する
+          # 例: 自前リポジトリやリリースZIPから展開して $dest にコピー
 
       - name: Restore dependencies
         run: dotnet restore
