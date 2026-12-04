@@ -33,5 +33,6 @@ jobs:
         with:
           name: plugin-dll
           path: |
-            **/bin/Release/**/*.dll
+            **/bin/**/Release/**/*.dll
+            **/bin/**/Release/**/*.json
             !**/obj/**
