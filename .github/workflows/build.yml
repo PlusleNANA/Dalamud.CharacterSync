@@ -10,24 +10,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Extract Dalamud DLLs
+        shell: pwsh
+        run: |
+          $libDir = "$env:RUNNER_TEMP\dalamud-refs"
+          New-Item -ItemType Directory -Force -Path $libDir | Out-Null
+          Expand-Archive -Path "dalamud-refs.zip" -DestinationPath $libDir -Force
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
-
-      - name: Install Dalamud hooks for build
-        shell: pwsh
-        run: |
-          $dest = "$env:USERPROFILE\AppData\Roaming\XIVLauncher\addon\Hooks\dev"
-          New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          # ここに必要な Dalamud 参照DLL群（Dalamud.dll, Dalamud.Common.dll, ImGui.NET.dll 等）を配置する
-          # 例: 自前リポジトリやリリースZIPから展開して $dest にコピー
+          dotnet-version: '10.0.x'
 
       - name: Restore dependencies
         run: dotnet restore
 
       - name: Build Release
-        run: dotnet build -c Release --no-restore
+        run: dotnet build -c Release --no-restore -p:DalamudLibPath="$env:RUNNER_TEMP\dalamud-refs" -p:RunAnalyzers=false
 
       - name: Upload DLL artifact
         uses: actions/upload-artifact@v4
